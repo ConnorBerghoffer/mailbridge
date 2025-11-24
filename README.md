@@ -29,9 +29,30 @@ pnpm add @connorberghoffer/mailbridge
 ### Service
 
 ```typescript
-import { EmailConnectionService } from '@connorberghoffer/mailbridge';
+import { EmailConnectionService, setDebugMode } from '@connorberghoffer/mailbridge';
 
-const service = new EmailConnectionService('https://api.example.com');
+// Enable debug mode for verbose logging
+setDebugMode(true);
+
+// Create service with configuration options
+const service = new EmailConnectionService({
+  baseUrl: 'https://api.example.com',
+  timeout: 30000, // 30 seconds
+  retries: 3, // Retry failed requests 3 times
+  retryDelay: 1000, // Initial delay between retries
+  headers: {
+    'X-Custom-Header': 'value',
+  },
+  onRequest: (url, options) => {
+    console.log('Request:', url, options);
+  },
+  onResponse: (url, response) => {
+    console.log('Response:', url, response.status);
+  },
+  onError: (url, error) => {
+    console.error('Error:', url, error);
+  },
+});
 
 // Create connection
 const connection = await service.createConnection(organizationId, {
@@ -58,16 +79,74 @@ const testResult = await service.testConnection(organizationId, connectionId);
 const { authUrl, state } = await service.initiateOAuth(organizationId, 'gmail');
 ```
 
+### Error Handling
+
+```typescript
+import {
+  EmailConnectionError,
+  OAuthError,
+  NetworkError,
+  TimeoutError,
+  ValidationError,
+} from '@connorberghoffer/mailbridge';
+
+try {
+  await service.createConnection(organizationId, input);
+} catch (error) {
+  if (error instanceof EmailConnectionError) {
+    console.error('Connection error:', error.message, error.statusCode);
+  } else if (error instanceof OAuthError) {
+    console.error('OAuth error:', error.provider, error.step);
+  } else if (error instanceof ValidationError) {
+    console.error('Validation errors:', error.errors);
+  } else if (error instanceof NetworkError) {
+    console.error('Network error:', error.url, error.statusCode);
+  } else if (error instanceof TimeoutError) {
+    console.error('Request timed out after:', error.timeout);
+  }
+}
+```
+
+### Validation
+
+```typescript
+import { validateCreateInput, validateUpdateInput, validateEmailFilters } from '@connorberghoffer/mailbridge';
+
+// Validate inputs before sending to API
+const validatedInput = validateCreateInput({
+  organizationId: 'org-123',
+  type: EmailConnectionType.IMAP,
+  // ... other fields
+});
+
+const validatedFilters = validateEmailFilters({
+  requirePdf: true,
+  senders: ['noreply@example.com'],
+});
+```
+
 ### Hooks
 
 ```typescript
 import { useEmailConnection, useEmailConnections } from '@connorberghoffer/mailbridge';
 
-// Single connection hook
+// Single connection hook with enhanced options
 function MyComponent() {
   const { connection, isConnected, stats, isLoading, error, refetch } = useEmailConnection({
     organizationId: 'org-123',
     pollInterval: 30000, // optional, defaults to 30s
+    enabled: true, // optional, disable polling
+    serviceOptions: {
+      baseUrl: 'https://api.example.com',
+      timeout: 30000,
+      retries: 3,
+    },
+    onError: (error) => {
+      console.error('Connection error:', error);
+    },
+    onSuccess: (connection) => {
+      console.log('Connection loaded:', connection.id);
+    },
   });
 
   if (isLoading) return <div>Loading...</div>;
@@ -152,6 +231,47 @@ import type {
   UpdateEmailConnectionInput,
   ConnectionStats,
 } from '@connorberghoffer/mailbridge/types';
+```
+
+## Advanced Features
+
+### Debug Mode
+
+```typescript
+import { setDebugMode, setCustomLogger } from '@connorberghoffer/mailbridge';
+
+// Enable debug logging
+setDebugMode(true);
+
+// Or use a custom logger
+setCustomLogger({
+  debug: (...args) => console.debug('[Custom]', ...args),
+  info: (...args) => console.info('[Custom]', ...args),
+  warn: (...args) => console.warn('[Custom]', ...args),
+  error: (...args) => console.error('[Custom]', ...args),
+});
+```
+
+### Retry Logic
+
+The service automatically retries failed requests with exponential backoff. Configure retries:
+
+```typescript
+const service = new EmailConnectionService({
+  retries: 3, // Number of retry attempts
+  retryDelay: 1000, // Initial delay in ms
+  // Exponential backoff: 1s, 2s, 4s, max 10s
+});
+```
+
+### Request Timeout
+
+Set a custom timeout for API requests:
+
+```typescript
+const service = new EmailConnectionService({
+  timeout: 60000, // 60 seconds
+});
 ```
 
 ## API Endpoints

@@ -10,12 +10,12 @@ declare module '@/components/ui/button' {
 
 declare module '@/components/ui/card' {
   import * as React from 'react';
-  export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {}
-  export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {}
-  export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {}
-  export interface CardDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {}
-  export interface CardContentProps extends React.HTMLAttributes<HTMLDivElement> {}
-  export interface CardFooterProps extends React.HTMLAttributes<HTMLDivElement> {}
+  export type CardProps = React.HTMLAttributes<HTMLDivElement>;
+  export type CardHeaderProps = React.HTMLAttributes<HTMLDivElement>;
+  export type CardTitleProps = React.HTMLAttributes<HTMLHeadingElement>;
+  export type CardDescriptionProps = React.HTMLAttributes<HTMLParagraphElement>;
+  export type CardContentProps = React.HTMLAttributes<HTMLDivElement>;
+  export type CardFooterProps = React.HTMLAttributes<HTMLDivElement>;
   
   export const Card: React.ForwardRefExoticComponent<CardProps & React.RefAttributes<HTMLDivElement>>;
   export const CardHeader: React.ForwardRefExoticComponent<CardHeaderProps & React.RefAttributes<HTMLDivElement>>;
@@ -27,13 +27,13 @@ declare module '@/components/ui/card' {
 
 declare module '@/components/ui/input' {
   import * as React from 'react';
-  export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+  export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
   export const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HTMLInputElement>>;
 }
 
 declare module '@/components/ui/label' {
   import * as React from 'react';
-  export interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {}
+  export type LabelProps = React.LabelHTMLAttributes<HTMLLabelElement>;
   export const Label: React.ForwardRefExoticComponent<LabelProps & React.RefAttributes<HTMLLabelElement>>;
 }
 

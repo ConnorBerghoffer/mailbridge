@@ -1,12 +1,17 @@
 import type { EmailConnection } from '../types/index.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { EmailConnectionService, type EmailConnectionServiceOptions } from '../services/email-connection-service.js';
 
-interface UseEmailConnectionsOptions {
+export interface UseEmailConnectionsOptions {
   organizationId: string;
   pollInterval?: number;
+  serviceOptions?: EmailConnectionServiceOptions;
+  enabled?: boolean;
+  onError?: (error: Error) => void;
+  onSuccess?: (connections: EmailConnection[]) => void;
 }
 
-interface UseEmailConnectionsResult {
+export interface UseEmailConnectionsResult {
   connections: EmailConnection[];
   isLoading: boolean;
   error: Error | null;
@@ -19,54 +24,97 @@ interface EmailConnectionsResponse {
 
 function getApiUrl(): string {
   if (typeof window === 'undefined') {
-    return 'https://localhost:4000';
+    return process.env.API_URL ?? '';
   }
   const env = (import.meta as { env?: { VITE_API_URL?: string } }).env;
-  return env?.VITE_API_URL ?? 'https://localhost:4000';
+  return env?.VITE_API_URL ?? '';
 }
 
 export function useEmailConnections({
   organizationId,
   pollInterval = 30000,
+  serviceOptions,
+  enabled = true,
+  onError,
+  onSuccess,
 }: UseEmailConnectionsOptions): UseEmailConnectionsResult {
   const [connections, setConnections] = useState<EmailConnection[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const serviceRef = useRef<EmailConnectionService | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchConnections = async () => {
+  if (!serviceRef.current) {
+    serviceRef.current = new EmailConnectionService({
+      ...serviceOptions,
+      baseUrl: serviceOptions?.baseUrl ?? getApiUrl(),
+    });
+  }
+
+  const fetchConnections = useCallback(async () => {
+    if (!enabled) {
+      return;
+    }
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
     try {
       setIsLoading(true);
       setError(null);
 
-      const apiUrl = getApiUrl();
-      
+      const apiUrl = serviceOptions?.baseUrl ?? getApiUrl();
       const response = await fetch(
         `${apiUrl}/api/organizations/${organizationId}/email-connections`,
         {
           credentials: 'include',
+          signal: abortControllerRef.current.signal,
         }
       );
 
+      if (abortControllerRef.current.signal.aborted) {
+        return;
+      }
+
       if (!response.ok) {
         if (response.status === 404) {
-          
           setConnections([]);
           return;
         }
-        throw new Error('Failed to fetch email connections');
+        throw new Error(`Failed to fetch email connections: ${response.statusText}`);
       }
 
       const data = (await response.json()) as EmailConnectionsResponse;
-      setConnections(data.connections ?? []);
+      const fetchedConnections = data.connections ?? [];
+      setConnections(fetchedConnections);
+      
+      if (onSuccess) {
+        onSuccess(fetchedConnections);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err : new Error('Unknown error'));
+      if (abortControllerRef.current?.signal.aborted) {
+        return;
+      }
+
+      const error = err instanceof Error ? err : new Error('Unknown error');
+      setError(error);
       setConnections([]);
+      if (onError) {
+        onError(error);
+      }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [organizationId, enabled, serviceOptions, onError, onSuccess]);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+
     void fetchConnections();
 
     if (pollInterval > 0) {
@@ -74,9 +122,20 @@ export function useEmailConnections({
         void fetchConnections();
       }, pollInterval);
 
-      return () => clearInterval(interval);
+      return () => {
+        clearInterval(interval);
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+      };
     }
-  }, [organizationId, pollInterval]);
+
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [fetchConnections, pollInterval, enabled]);
 
   return {
     connections,
@@ -85,4 +144,3 @@ export function useEmailConnections({
     refetch: fetchConnections,
   };
 }
-

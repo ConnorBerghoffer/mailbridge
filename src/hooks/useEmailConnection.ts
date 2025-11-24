@@ -1,13 +1,18 @@
 import type { EmailConnection, ConnectionStats } from '../types/index.js';
 import { ConnectionStatus } from '../types/index.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { EmailConnectionService, type EmailConnectionServiceOptions } from '../services/email-connection-service.js';
 
-interface UseEmailConnectionOptions {
+export interface UseEmailConnectionOptions {
   organizationId: string;
   pollInterval?: number;
+  serviceOptions?: EmailConnectionServiceOptions;
+  enabled?: boolean;
+  onError?: (error: Error) => void;
+  onSuccess?: (connection: EmailConnection) => void;
 }
 
-interface UseEmailConnectionResult {
+export interface UseEmailConnectionResult {
   connection: EmailConnection | null;
   isConnected: boolean;
   stats: ConnectionStats | null;
@@ -19,41 +24,66 @@ interface UseEmailConnectionResult {
 export function useEmailConnection({
   organizationId,
   pollInterval = 30000,
+  serviceOptions,
+  enabled = true,
+  onError,
+  onSuccess,
 }: UseEmailConnectionOptions): UseEmailConnectionResult {
   const [connection, setConnection] = useState<EmailConnection | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const serviceRef = useRef<EmailConnectionService | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchConnection = async () => {
+  if (!serviceRef.current) {
+    serviceRef.current = new EmailConnectionService(serviceOptions);
+  }
+
+  const fetchConnection = useCallback(async () => {
+    if (!enabled) {
+      return;
+    }
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
     try {
       setIsLoading(true);
       setError(null);
 
-      const apiUrl = typeof window !== 'undefined' 
-        ? (((import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) ?? 'https://localhost:4000')
-        : 'https://localhost:4000';
+      const fetchedConnection = await serviceRef.current!.getConnection(organizationId);
       
-      const response = await fetch(
-        `${apiUrl}/api/organizations/${organizationId}/email-connections`,
-        {
-          credentials: 'include',
+      if (fetchedConnection) {
+        setConnection(fetchedConnection);
+        if (onSuccess) {
+          onSuccess(fetchedConnection);
         }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch email connection');
+      } else {
+        setConnection(null);
+      }
+    } catch (err) {
+      if (abortControllerRef.current?.signal.aborted) {
+        return;
       }
 
-      const data = (await response.json()) as { connection: EmailConnection };
-      setConnection(data.connection);
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error('Unknown error'));
+      const error = err instanceof Error ? err : new Error('Unknown error');
+      setError(error);
+      if (onError) {
+        onError(error);
+      }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [organizationId, enabled, onError, onSuccess]);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+
     void fetchConnection();
 
     if (pollInterval > 0) {
@@ -61,9 +91,20 @@ export function useEmailConnection({
         void fetchConnection();
       }, pollInterval);
 
-      return () => clearInterval(interval);
+      return () => {
+        clearInterval(interval);
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+      };
     }
-  }, [organizationId, pollInterval]);
+
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [fetchConnection, pollInterval, enabled]);
 
   const stats: ConnectionStats | null = connection
     ? {
@@ -88,4 +129,3 @@ export function useEmailConnection({
     refetch: fetchConnection,
   };
 }
-
