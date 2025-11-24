@@ -1,0 +1,87 @@
+{
+  "name": "@connorberghoffer/mailbridge",
+  "version": "1.0.0",
+  "description": "Email connection management package with OAuth, IMAP, forwarding, and webhook support. Includes React UI components built with shadcn/ui and Tailwind CSS.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.cts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/connorberghoffer/mailbridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/connorberghoffer/mailbridge/issues"
+  },
+  "homepage": "https://github.com/connorberghoffer/mailbridge#readme",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "email",
+    "oauth",
+    "imap",
+    "gmail",
+    "outlook",
+    "email-connection",
+    "react",
+    "ui-components",
+    "shadcn",
+    "tailwind"
+  ],
+  "author": "Connor Berghoffer",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.cts",
+      "default": "./dist/index.cjs"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.cts",
+      "default": "./dist/components/index.cjs"
+    },
+    "./hooks": {
+      "types": "./dist/hooks/index.d.cts",
+      "default": "./dist/hooks/index.cjs"
+    },
+    "./services": {
+      "types": "./dist/services/index.d.cts",
+      "default": "./dist/services/index.cjs"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.cts",
+      "default": "./dist/types/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "clean": "rimraf dist",
+    "lint": "eslint src --ext ts,tsx",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@heroicons/react": "^2.2.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "rimraf": "^5.0.10",
+    "tsup": "^8.5.1",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.48.0"
+  }
+}
